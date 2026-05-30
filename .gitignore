@@ -1,0 +1,36 @@
+# OS/editor noise
+.DS_Store
+*~
+
+# Root local cache/log
+/cache/
+/boot.log
+
+# Build outputs that can be regenerated/downloaded
+*.img
+*.img.xz
+*.iso
+*.qcow2
+*.vhd
+*.vhdx
+*.ovf
+*.ova
+*.deb
+*.zst
+*.tar
+*.tar.gz
+*.tar.xz
+
+# Armbian build submodule runtime artifacts
+/build/cache/
+/build/output/
+/build/.tmp/
+
+# pbsbc01h3-build is maintained/uploaded as a separate repository
+/pbsbc01h3-build/
+
+# Generic temporary build files
+*.o
+*.a
+*.so
+*.pyc
