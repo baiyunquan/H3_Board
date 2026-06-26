@@ -41,6 +41,11 @@ jobs:
           echo "✅ userpatches 已注入 build/userpatches/"
           find build/userpatches/ -type f | sort
 
+      - name: Setup QEMU (for ARM cross-arch build)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - name: Check build environment
         run: |
           echo "Board:    $BOARD"
