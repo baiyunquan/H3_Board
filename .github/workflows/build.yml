@@ -1,0 +1,98 @@
+name: Build Armbian Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '发行版'
+        required: true
+        default: 'jammy'
+        type: choice
+        options:
+          - jammy
+          - noble
+          - bookworm
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BOARD: pbsbc01h3lite
+  BRANCH: current
+  RELEASE: ${{ github.event.inputs.release || 'jammy' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Inject userpatches into build tree
+        run: |
+          cp -r ${{ github.workspace }}/userpatches ${{ github.workspace }}/build/userpatches/
+          echo "✅ userpatches 已注入 build/userpatches/"
+          find build/userpatches/ -type f | sort
+
+      - name: Check build environment
+        run: |
+          echo "Board:    $BOARD"
+          echo "Branch:   $BRANCH"
+          echo "Release:  $RELEASE"
+          echo "Disk:"
+          df -h / | tail -1
+          echo "Docker:"
+          docker --version
+          docker info | grep "Server Version"
+
+      - name: Build Armbian image
+        run: |
+          cd build
+          ./compile.sh \
+            BOARD=${{ env.BOARD }} \
+            BRANCH=${{ env.BRANCH }} \
+            RELEASE=${{ env.RELEASE }} \
+            BUILD_DESKTOP=no \
+            BUILD_MINIMAL=no \
+            KERNEL_CONFIGURE=no \
+            DOCKERFILE_USE_ARMBIAN_IMAGE_AS_BASE=no \
+            KERNEL_GIT=shallow \
+            UBOOT_CONFIGURE=no
+        shell: bash
+
+      - name: List build artifacts
+        run: |
+          echo "=== 编译产物 ==="
+          ls -lh build/output/images/ 2>/dev/null || echo "无镜像输出"
+          ls -lh build/output/debs/ 2>/dev/null  | head -10 || echo "无 deb 输出"
+
+      - name: Upload firmware packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: armbian-debs-${{ env.RELEASE }}
+          path: build/output/debs/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: armbian-image-${{ env.BOARD }}-${{ env.RELEASE }}
+          path: build/output/images/
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/output/images/*
+          generate_release_notes: true
+          fail_on_unmatched_files: false
